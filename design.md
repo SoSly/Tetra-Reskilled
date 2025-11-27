@@ -25,7 +25,7 @@ Tetra allows players to craft modular tools using any material from the start of
 ### Mod Structure
 
 ```
-se.sosly.tetrareskilled/
+org.sosly.tetrareskilled/
 ├── TetraReskilled.java           # Main mod class, registration
 ├── config/
 │   └── MaterialSkillConfig.java  # Configuration loading and lookup
@@ -81,29 +81,26 @@ Location: `config/tetra-reskilled/material_locks.json`
 
 ```json
 {
-  "materials": {
-    "tetra:iron": ["mining:5"],
-    "tetra:diamond": ["mining:15"],
-    "tetra:netherite": ["mining:25", "attack:15"],
-    "tetra:oak": [],
-    "tetra:string": ["gathering:3"]
-  },
+  "materials": {},
   "defaults": {
-    "tier_0": [],
-    "tier_1": ["mining:5"],
-    "tier_2": ["mining:10"],
-    "tier_3": ["mining:15"],
-    "tier_4": ["mining:25"]
+    "minecraft:netherite": ["mining:30"],
+    "minecraft:diamond": ["mining:15"],
+    "minecraft:iron": ["mining:5"],
+    "minecraft:gold": ["mining:5"],
+    "minecraft:stone": [],
+    "minecraft:wood": []
   }
 }
 ```
 
 **Design decisions:**
 
-1. **Explicit material keys** rather than item registry names, because Tetra materials are abstract (multiple items can satisfy "iron" material)
-2. **Defaults by tier** as fallback for materials not explicitly configured
-3. **Empty array** means no restriction (explicitly allowed)
-4. **Missing key** falls back to tier-based defaults
+1. **Tier-based by default.** Every Tetra material has a `toolLevel` that maps to a Minecraft tier (wood, stone, iron, diamond, netherite). We use this directly instead of maintaining per-material mappings.
+2. **`defaults` uses Minecraft tier ResourceLocations** (e.g., `minecraft:iron`) matching what Tetra stores in `MaterialData.toolLevel`.
+3. **`materials` section is optional** for overriding specific materials by their Tetra key (e.g., `"obsidian": ["mining:20"]`). Empty by default.
+4. **Empty array** means no restriction (explicitly allowed).
+5. **Missing tier** (toolLevel 0) has no requirements, covering basic materials like string, wool, and sticks.
+6. **Requirements match Reskillable's defaults** (iron=5, diamond=15, netherite=30).
 
 ### Material Resolution
 

@@ -95,6 +95,7 @@ dependencies {
     // Required dependencies - compileOnly since we only need the API at compile time
     compileOnly fg.deobf("curse.maven:tetra-${tetra_curse_id}:${tetra_file_id}")
     compileOnly fg.deobf("curse.maven:reskillable-reimagined-${reskillable_curse_id}:${reskillable_file_id}")
+    compileOnly fg.deobf("curse.maven:mutil-${mutil_curse_id}:${mutil_file_id}")
 
     // Runtime dependencies for testing
     runtimeOnly fg.deobf("curse.maven:tetra-${tetra_curse_id}:${tetra_file_id}")

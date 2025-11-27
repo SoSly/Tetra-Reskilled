@@ -29,7 +29,7 @@ public class MaterialSkillConfig {
     private static final String CONFIG_FILE = "material_locks.json";
 
     private static Map<String, Requirement[]> materialRequirements = new HashMap<>();
-    private static Map<String, Requirement[]> tierDefaults = new HashMap<>();
+    private static Map<String, Map<String, Requirement[]>> tierDefaultsByToolType = new HashMap<>();
 
     public static void load() {
         Path configDir = FMLPaths.CONFIGDIR.get().resolve(CONFIG_DIR);
@@ -52,12 +52,14 @@ public class MaterialSkillConfig {
     private static void createDefaultConfig(Path configFile) {
         ConfigData defaults = new ConfigData();
 
-        defaults.defaults.put("minecraft:netherite", List.of("mining:30"));
-        defaults.defaults.put("minecraft:diamond", List.of("mining:15"));
-        defaults.defaults.put("minecraft:iron", List.of("mining:5"));
-        defaults.defaults.put("minecraft:gold", List.of("mining:5"));
-        defaults.defaults.put("minecraft:stone", List.of());
-        defaults.defaults.put("minecraft:wood", List.of());
+        defaults.toolTypes.put("pickaxe", createToolDefaults("mining"));
+        defaults.toolTypes.put("axe", createToolDefaults("gathering"));
+        defaults.toolTypes.put("shovel", createToolDefaults("gathering"));
+        defaults.toolTypes.put("hoe", createToolDefaults("farming"));
+        defaults.toolTypes.put("sword", createToolDefaults("attack"));
+        defaults.toolTypes.put("bow", createToolDefaults("attack"));
+        defaults.toolTypes.put("shield", createToolDefaults("defense"));
+        defaults.toolTypes.put("armor", createToolDefaults("defense"));
 
         try (Writer writer = Files.newBufferedWriter(configFile)) {
             GSON.toJson(defaults, writer);
@@ -65,6 +67,17 @@ public class MaterialSkillConfig {
         } catch (IOException e) {
             TetraReskilled.LOGGER.error("Failed to create default config: {}", e.getMessage());
         }
+    }
+
+    private static Map<String, List<String>> createToolDefaults(String skill) {
+        Map<String, List<String>> tierMap = new HashMap<>();
+        tierMap.put("minecraft:netherite", List.of(skill + ":30"));
+        tierMap.put("minecraft:diamond", List.of(skill + ":15"));
+        tierMap.put("minecraft:iron", List.of(skill + ":5"));
+        tierMap.put("minecraft:gold", List.of(skill + ":5"));
+        tierMap.put("minecraft:stone", List.of());
+        tierMap.put("minecraft:wood", List.of());
+        return tierMap;
     }
 
     private static void loadConfig(Path configFile) {
@@ -78,10 +91,18 @@ public class MaterialSkillConfig {
             }
 
             materialRequirements = parseRequirements(data.materials, "materials");
-            tierDefaults = parseRequirements(data.defaults, "defaults");
 
-            TetraReskilled.LOGGER.info("Loaded {} material requirements and {} tier defaults",
-                    materialRequirements.size(), tierDefaults.size());
+            tierDefaultsByToolType.clear();
+            if (data.toolTypes != null) {
+                for (Map.Entry<String, Map<String, List<String>>> entry : data.toolTypes.entrySet()) {
+                    String toolType = entry.getKey();
+                    Map<String, Requirement[]> tierReqs = parseRequirements(entry.getValue(), "toolTypes." + toolType);
+                    tierDefaultsByToolType.put(toolType, tierReqs);
+                }
+            }
+
+            TetraReskilled.LOGGER.info("Loaded {} material requirements and {} tool type configurations",
+                    materialRequirements.size(), tierDefaultsByToolType.size());
         } catch (IOException e) {
             TetraReskilled.LOGGER.error("Failed to load config: {}", e.getMessage());
         }
@@ -144,15 +165,39 @@ public class MaterialSkillConfig {
     }
 
     public static Requirement[] getRequirements(String materialKey, int toolLevel) {
-        if (materialRequirements.containsKey(materialKey)) {
+        return getRequirements(materialKey, toolLevel, "pickaxe");
+    }
+
+    public static Requirement[] getRequirements(String materialKey, int toolLevel, String toolType) {
+        if (materialKey != null && materialRequirements.containsKey(materialKey)) {
             return materialRequirements.get(materialKey);
         }
 
         String tierKey = getTierKey(toolLevel);
-        if (tierKey != null && tierDefaults.containsKey(tierKey)) {
-            return tierDefaults.get(tierKey);
+        TetraReskilled.LOGGER.debug("Looking up requirements - toolLevel: {}, toolType: {}, tierKey: {}",
+                toolLevel, toolType, tierKey);
+
+        if (tierKey == null) {
+            TetraReskilled.LOGGER.debug("tierKey is null, returning empty requirements");
+            return new Requirement[0];
         }
 
+        Map<String, Requirement[]> toolTierDefaults = tierDefaultsByToolType.get(toolType);
+        TetraReskilled.LOGGER.debug("toolTierDefaults for {}: {}", toolType,
+                toolTierDefaults != null ? toolTierDefaults.size() + " entries" : "null");
+
+        if (toolTierDefaults != null && toolTierDefaults.containsKey(tierKey)) {
+            Requirement[] reqs = toolTierDefaults.get(tierKey);
+            TetraReskilled.LOGGER.debug("Found {} requirements for tierKey {}", reqs.length, tierKey);
+            return reqs;
+        }
+
+        Map<String, Requirement[]> pickaxeDefaults = tierDefaultsByToolType.get("pickaxe");
+        if (pickaxeDefaults != null && pickaxeDefaults.containsKey(tierKey)) {
+            return pickaxeDefaults.get(tierKey);
+        }
+
+        TetraReskilled.LOGGER.debug("No requirements found, returning empty");
         return new Requirement[0];
     }
 
@@ -176,6 +221,6 @@ public class MaterialSkillConfig {
 
     private static class ConfigData {
         Map<String, List<String>> materials = new HashMap<>();
-        Map<String, List<String>> defaults = new HashMap<>();
+        Map<String, Map<String, List<String>>> toolTypes = new HashMap<>();
     }
 }

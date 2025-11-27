@@ -15,10 +15,16 @@ import se.mickelus.tetra.module.ItemModule;
 import se.mickelus.tetra.module.data.MaterialData;
 import se.mickelus.tetra.module.data.VariantData;
 
+import se.mickelus.tetra.aspect.ItemAspect;
+import se.mickelus.tetra.module.data.AspectData;
+
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public class TetraModuleInspector {
 
@@ -54,46 +60,122 @@ public class TetraModuleInspector {
         return highest;
     }
 
-    public static String detectToolType(ItemStack stack) {
+    public static Set<String> detectAllToolTypes(ItemStack stack) {
+        Set<String> types = new HashSet<>();
+
         if (stack.isEmpty()) {
+            return types;
+        }
+
+        if (hasWeaponAspect(stack)) {
+            types.add("sword");
+        }
+
+        if (stack.getItem() instanceof ModularBowItem || stack.getItem() instanceof ModularCrossbowItem) {
+            types.add("bow");
+        }
+
+        if (stack.getItem() instanceof ModularShieldItem) {
+            types.add("shield");
+        }
+
+        String toolType = detectToolTypeFromToolActions(stack);
+        if (toolType != null) {
+            types.add(toolType);
+        }
+
+        return types;
+    }
+
+    public static String detectToolType(ItemStack stack) {
+        Set<String> types = detectAllToolTypes(stack);
+        if (types.isEmpty()) {
             return "pickaxe";
+        }
+        return types.iterator().next();
+    }
+
+    private static boolean hasWeaponAspect(ItemStack stack) {
+        if (!(stack.getItem() instanceof IModularItem modularItem)) {
+            return false;
+        }
+
+        for (ItemModule module : modularItem.getAllModules(stack)) {
+            AspectData aspects = module.getAspects(stack);
+            if (aspects == null) {
+                continue;
+            }
+            Map<ItemAspect, Integer> levelMap = aspects.getLevelMap();
+            if (levelMap.containsKey(ItemAspect.edgedWeapon) ||
+                levelMap.containsKey(ItemAspect.bluntWeapon) ||
+                levelMap.containsKey(ItemAspect.pointyWeapon)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String detectToolTypeFromToolActions(ItemStack stack) {
+        if (!(stack.getItem() instanceof ItemModularHandheld handheld)) {
+            return null;
+        }
+
+        if (handheld.canPerformAction(stack, ToolActions.PICKAXE_DIG)) {
+            return "pickaxe";
+        }
+        if (handheld.canPerformAction(stack, ToolActions.AXE_DIG)) {
+            return "axe";
+        }
+        if (handheld.canPerformAction(stack, ToolActions.SHOVEL_DIG)) {
+            return "shovel";
+        }
+        if (handheld.canPerformAction(stack, ToolActions.HOE_DIG)) {
+            return "hoe";
+        }
+
+        return null;
+    }
+
+    private static String detectToolTypeFromClass(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return null;
         }
 
         String itemClass = stack.getItem().getClass().getName();
-        org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolType: item class = {}", itemClass);
+        org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolTypeFromClass: item class = {}", itemClass);
 
         if (stack.getItem() instanceof ModularBladedItem) {
-            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolType: matched ModularBladedItem -> sword");
+            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolTypeFromClass: matched ModularBladedItem -> sword");
             return "sword";
         }
 
         if (stack.getItem() instanceof ModularDoubleHeadedItem doubleHeaded) {
-            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolType: matched ModularDoubleHeadedItem");
+            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolTypeFromClass: matched ModularDoubleHeadedItem");
             return detectToolTypeFromActions(doubleHeaded, stack, "pickaxe");
         }
 
         if (stack.getItem() instanceof ModularSingleHeadedItem singleHeaded) {
-            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolType: matched ModularSingleHeadedItem");
+            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolTypeFromClass: matched ModularSingleHeadedItem");
             return detectToolTypeFromActions(singleHeaded, stack, "axe");
         }
 
         if (stack.getItem() instanceof ModularBowItem) {
-            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolType: matched ModularBowItem -> bow");
+            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolTypeFromClass: matched ModularBowItem -> bow");
             return "bow";
         }
 
         if (stack.getItem() instanceof ModularCrossbowItem) {
-            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolType: matched ModularCrossbowItem -> bow");
+            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolTypeFromClass: matched ModularCrossbowItem -> bow");
             return "bow";
         }
 
         if (stack.getItem() instanceof ModularShieldItem) {
-            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolType: matched ModularShieldItem -> shield");
+            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolTypeFromClass: matched ModularShieldItem -> shield");
             return "shield";
         }
 
         if (stack.getItem() instanceof ItemModularHandheld handheld) {
-            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolType: matched ItemModularHandheld (fallback)");
+            org.sosly.tetrareskilled.TetraReskilled.LOGGER.debug("detectToolTypeFromClass: matched ItemModularHandheld (fallback)");
             return detectToolTypeFromActions(handheld, stack, "pickaxe");
         }
 

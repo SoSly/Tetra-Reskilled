@@ -15,6 +15,7 @@ import org.sosly.tetrareskilled.integration.TetraModuleInspector;
 import se.mickelus.tetra.items.modular.IModularItem;
 
 import java.util.List;
+import java.util.Set;
 
 @Mod.EventBusSubscriber(modid = TetraReskilled.MOD_ID)
 public class TetraItemUsageHandler {
@@ -71,11 +72,11 @@ public class TetraItemUsageHandler {
         }
 
         int toolLevel = TetraModuleInspector.getHighestToolLevel(stack);
-        String toolType = TetraModuleInspector.detectToolType(stack);
+        Set<String> toolTypes = TetraModuleInspector.detectAllToolTypes(stack);
 
-        TetraReskilled.LOGGER.debug("Checking Tetra item usage - toolLevel: {}, toolType: {}", toolLevel, toolType);
+        TetraReskilled.LOGGER.debug("Checking Tetra item usage - toolLevel: {}, toolTypes: {}", toolLevel, toolTypes);
 
-        Requirement[] requirements = MaterialSkillConfig.getRequirements(null, toolLevel, toolType);
+        Requirement[] requirements = MaterialSkillConfig.getRequirementsForTypes(null, toolLevel, toolTypes);
 
         TetraReskilled.LOGGER.debug("Got {} requirements for usage check", requirements.length);
 

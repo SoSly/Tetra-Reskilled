@@ -19,9 +19,12 @@ import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class MaterialSkillConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -199,6 +202,15 @@ public class MaterialSkillConfig {
 
         TetraReskilled.LOGGER.debug("No requirements found, returning empty");
         return new Requirement[0];
+    }
+
+    public static Requirement[] getRequirementsForTypes(String materialKey, int toolLevel, Set<String> toolTypes) {
+        Set<Requirement> allReqs = new HashSet<>();
+        for (String toolType : toolTypes) {
+            Requirement[] reqs = getRequirements(materialKey, toolLevel, toolType);
+            Collections.addAll(allReqs, reqs);
+        }
+        return allReqs.toArray(new Requirement[0]);
     }
 
     private static String getTierKey(int toolLevel) {

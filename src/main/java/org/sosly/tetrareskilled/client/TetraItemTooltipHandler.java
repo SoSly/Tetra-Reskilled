@@ -17,6 +17,7 @@ import org.sosly.tetrareskilled.integration.TetraModuleInspector;
 import se.mickelus.tetra.items.modular.IModularItem;
 
 import java.util.List;
+import java.util.Set;
 
 @Mod.EventBusSubscriber(modid = TetraReskilled.MOD_ID, value = Dist.CLIENT)
 public class TetraItemTooltipHandler {
@@ -33,8 +34,8 @@ public class TetraItemTooltipHandler {
         }
 
         int toolLevel = TetraModuleInspector.getHighestToolLevel(stack);
-        String toolType = TetraModuleInspector.detectToolType(stack);
-        Requirement[] requirements = MaterialSkillConfig.getRequirements(null, toolLevel, toolType);
+        Set<String> toolTypes = TetraModuleInspector.detectAllToolTypes(stack);
+        Requirement[] requirements = MaterialSkillConfig.getRequirementsForTypes(null, toolLevel, toolTypes);
 
         if (requirements.length == 0) {
             return;

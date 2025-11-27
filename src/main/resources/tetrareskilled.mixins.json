@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.sosly.tetrareskilled.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "tetrareskilled.refmap.json",
+  "mixins": [],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

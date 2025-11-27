@@ -1,0 +1,160 @@
+buildscript {
+    repositories {
+        maven { url = 'https://maven.parchmentmc.org' }
+        maven { url = 'https://plugins.gradle.org/m2/' }
+        maven { url = 'https://maven.neoforged.net/releases' }
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath group: 'net.neoforged', name: 'NeoGradle', version: '6.0.21', changing: true
+        classpath 'org.parchmentmc:librarian:1.+'
+        classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
+    }
+}
+
+apply plugin: 'net.neoforged.gradle'
+apply plugin: 'org.parchmentmc.librarian.forgegradle'
+apply plugin: 'idea'
+apply plugin: 'maven-publish'
+apply plugin: 'org.spongepowered.mixin'
+
+version = "${minecraft_version}-${api_name}-${mod_version}"
+group = "${mod_group}"
+base {
+    archivesName = "${mod_id}"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+sourceSets {
+    main {
+        java {
+            srcDir('src/main/java')
+        }
+        resources {
+            srcDir('src/main/resources')
+            srcDir('src/generated/resources')
+        }
+    }
+}
+
+minecraft {
+    mappings channel: "${mappings_channel}", version: "${mappings_version}"
+    copyIdeResources = true
+
+    runs {
+        configureEach {
+            workingDirectory project.file("run/${it.name}")
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
+            property 'mixin.debug.export', 'true'
+            property 'mixin.debug.verbose', 'true'
+            arg "-mixin.config=${mod_id}.mixins.json"
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {
+            args '--username', 'Dev'
+        }
+
+        server {
+            args '--nogui'
+        }
+
+        data {
+            args '--mod', "${mod_id}", '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+repositories {
+    maven {
+        url = "https://www.cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
+    flatDir {
+        dirs "libs"
+    }
+}
+
+dependencies {
+    minecraft "net.neoforged:forge:${minecraft_version}-${api_version}"
+
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // Required dependencies - compileOnly since we only need the API at compile time
+    compileOnly fg.deobf("curse.maven:tetra-${tetra_curse_id}:${tetra_file_id}")
+    compileOnly fg.deobf("curse.maven:reskillable-reimagined-${reskillable_curse_id}:${reskillable_file_id}")
+
+    // Runtime dependencies for testing
+    runtimeOnly fg.deobf("curse.maven:tetra-${tetra_curse_id}:${tetra_file_id}")
+    runtimeOnly fg.deobf("curse.maven:reskillable-reimagined-${reskillable_curse_id}:${reskillable_file_id}")
+
+    // Transitive dependencies for local testing
+    runtimeOnly fg.deobf("curse.maven:mutil-${mutil_curse_id}:${mutil_file_id}")
+}
+
+tasks.withType(ProcessResources).configureEach {
+    var replaceProperties = [
+            minecraft_version       : minecraft_version, minecraft_version_range: minecraft_version_range,
+            api_version             : api_version, api_version_range: api_version_range, api_name: api_name,
+            loader_version_range    : loader_version_range,
+            mod_id                  : mod_id, mod_description: mod_description, mod_name: mod_name, mod_logo: mod_logo,
+            mod_license             : mod_license, mod_version: mod_version, mod_authors: mod_authors,
+            mod_credits             : mod_credits,
+            tetra_version           : tetra_version, reskillable_version: reskillable_version
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml']) {
+        expand replaceProperties + [project: project]
+    }
+    duplicatesStrategy DuplicatesStrategy.EXCLUDE
+}
+
+mixin {
+    add sourceSets.main, "tetrareskilled.refmap.json"
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors,
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+                'MixinConfigs'            : "${mod_id}.mixins.json",
+        ])
+    }
+
+    finalizedBy 'reobfJar'
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
